@@ -1,7 +1,11 @@
+import logging
+import os
 import random
 import pickle
 import numpy as np
 import torch
+
+_log = logging.getLogger(__name__)
 
 M = 2**32 - 1
 
@@ -29,8 +33,11 @@ def sample(x, size):
     #return torch.tensor(x[:size])
 
 def pkload(fname):
+    if not os.path.isfile(fname):
+        raise FileNotFoundError(fname)
+    _log.debug("Loading pickle file %s — only load files you trust.", fname)
     with open(fname, 'rb') as f:
-        return pickle.load(f)
+        return pickle.load(f)  # noqa: S301
 
 _shape  = (240, 240, 155)
 

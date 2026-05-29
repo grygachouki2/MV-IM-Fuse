@@ -1,4 +1,5 @@
 # import math
+import ast as _ast
 import random
 import collections
 import collections.abc
@@ -447,5 +448,95 @@ class Compose(Base):
     def __str__(self):
         ops = ', '.join([str(op) for op in self.ops])
         return 'Compose([{}])'.format(ops)
+
+
+# ---------------------------------------------------------------------------
+# Safe transform builder (replaces eval-based instantiation)
+# ---------------------------------------------------------------------------
+
+_TRANSFORM_REGISTRY: dict = {}  # populated by _init_registry()
+
+_SAFE_NUMPY_ATTRS = {
+    'float16': np.float16,
+    'float32': np.float32,
+    'float64': np.float64,
+    'int8': np.int8,
+    'int16': np.int16,
+    'int32': np.int32,
+    'int64': np.int64,
+    'uint8': np.uint8,
+}
+
+
+def _init_registry():
+    if _TRANSFORM_REGISTRY:
+        return
+    for name, obj in {
+        'Identity': Identity,
+        'Rot90': Rot90,
+        'RandomRotion': RandomRotion,
+        'Flip': Flip,
+        'RandomFlip': RandomFlip,
+        'RandSelect': RandSelect,
+        'CenterCrop': CenterCrop,
+        'RandCrop': RandCrop,
+        'RandCrop3D': RandCrop3D,
+        'RandCrop3D_Loc': RandCrop3D_Loc,
+        'RandomIntensityChange': RandomIntensityChange,
+        'Pad': Pad,
+        'Noise': Noise,
+        'GaussianBlur': GaussianBlur,
+        'ToNumpy': ToNumpy,
+        'ToTensor': ToTensor,
+        'TensorType': TensorType,
+        'NumpyType': NumpyType,
+        'Normalize': Normalize,
+        'Compose': Compose,
+    }.items():
+        _TRANSFORM_REGISTRY[name] = obj
+
+
+def _safe_eval_arg(node):
+    """Safely evaluate an AST node as a transform constructor argument."""
+    if isinstance(node, _ast.Constant):
+        return node.value
+    if isinstance(node, _ast.Tuple):
+        return tuple(_safe_eval_arg(elt) for elt in node.elts)
+    if isinstance(node, _ast.List):
+        return [_safe_eval_arg(elt) for elt in node.elts]
+    if isinstance(node, _ast.Attribute) and isinstance(node.value, _ast.Name):
+        if node.value.id == 'np' and node.attr in _SAFE_NUMPY_ATTRS:
+            return _SAFE_NUMPY_ATTRS[node.attr]
+        raise ValueError(f"Disallowed attribute: {node.value.id}.{node.attr}")
+    if isinstance(node, _ast.UnaryOp) and isinstance(node.op, _ast.USub):
+        return -_safe_eval_arg(node.operand)
+    if isinstance(node, _ast.Call):
+        return _safe_build_node(node)
+    raise ValueError(f"Unsupported expression in transform spec: {_ast.dump(node)}")
+
+
+def _safe_build_node(node):
+    """Build a single transform from an AST Call node."""
+    if not isinstance(node, _ast.Call) or not isinstance(node.func, _ast.Name):
+        raise ValueError(f"Expected a simple function call, got: {_ast.dump(node)}")
+    name = node.func.id
+    if name not in _TRANSFORM_REGISTRY:
+        raise ValueError(
+            f"Unknown transform: '{name}'. "
+            f"Allowed: {sorted(_TRANSFORM_REGISTRY)}"
+        )
+    cls = _TRANSFORM_REGISTRY[name]
+    args = [_safe_eval_arg(a) for a in node.args]
+    kwargs = {kw.arg: _safe_eval_arg(kw.value) for kw in node.keywords}
+    return cls(*args, **kwargs)
+
+
+def safe_build_transforms(transforms_str):
+    """Parse a transform specification string without using eval()."""
+    _init_registry()
+    if not transforms_str:
+        return Identity()
+    tree = _ast.parse(transforms_str.strip(), mode='eval')
+    return _safe_build_node(tree.body)
 
 

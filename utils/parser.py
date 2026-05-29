@@ -73,7 +73,7 @@ def parse(d):
 
 def load(fname):
     with open(fname, 'r') as f:
-        ret = parse(yaml.load(f))
+        ret = parse(yaml.safe_load(f))
     return ret
 
 

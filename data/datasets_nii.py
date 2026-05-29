@@ -6,7 +6,7 @@ from .rand import Uniform
 from .transforms import Rot90, Flip, Identity, Compose
 from .transforms import GaussianBlur, Noise, Normalize, RandSelect
 from .transforms import RandCrop, CenterCrop, Pad,RandCrop3D,RandomRotion,RandomFlip,RandomIntensityChange, RandCrop3D_Loc
-from .transforms import NumpyType
+from .transforms import NumpyType, safe_build_transforms
 from .data_utils import pkload
 import pandas as pd
 import ast
@@ -62,7 +62,7 @@ class Brats_loadall_nii(Dataset):
             volpaths.append(os.path.join(root, 'vol', dataname+'_vol.npy'))
 
         self.volpaths = volpaths
-        self.transforms = eval(transforms or 'Identity()')
+        self.transforms = safe_build_transforms(transforms)
         self.names = datalist
         self.num_cls = num_cls
         if modal == 'flair':
@@ -120,7 +120,7 @@ class Brats_loadall_test_nii(Dataset):
             volpaths.append(os.path.join(root, 'vol', dataname+'_vol.npy'))
 
         self.volpaths = volpaths
-        self.transforms = eval(transforms or 'Identity()')
+        self.transforms = safe_build_transforms(transforms)
         self.names = datalist
         self.num_cls = num_cls
         self.masks = df['mask'].apply(ast.literal_eval)
@@ -182,7 +182,7 @@ class Brats_loadall_val_nii(Dataset):
         for dataname in datalist:
             volpaths.append(os.path.join(root, 'vol', dataname+'_vol.npy'))
         self.volpaths = volpaths #125 elements
-        self.transforms = eval(transforms or 'Identity()')
+        self.transforms = safe_build_transforms(transforms)
         self.names = datalist
         self.num_cls = num_cls
         self.masks = df['mask'].apply(ast.literal_eval)

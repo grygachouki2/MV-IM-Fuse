@@ -6,7 +6,7 @@ from .rand import Uniform
 from .transforms import Rot90, Flip, Identity, Compose
 from .transforms import GaussianBlur, Noise, Normalize, RandSelect
 from .transforms import RandCrop, CenterCrop, Pad,RandCrop3D,RandomRotion,RandomFlip,RandomIntensityChange
-from .transforms import NumpyType
+from .transforms import NumpyType, safe_build_transforms
 from .data_utils import pkload
 
 import numpy as np
@@ -20,7 +20,7 @@ class Brats_loadall(Dataset):
         for dataname in datalist:
             volpaths.append(os.path.join(root, 'vol', dataname+'_vol.npy'))
         self.volpaths = volpaths
-        self.transforms = eval(transforms or 'Identity()')
+        self.transforms = safe_build_transforms(transforms)
         self.names = datalist
         self.p = [1/2, 1/2]
 
@@ -72,7 +72,7 @@ class Brats_loadall_test(Dataset):
         for dataname in datalist:
             volpaths.append(os.path.join(root, 'vol', dataname+'_vol.npy'))
         self.volpaths = volpaths
-        self.transforms = eval(transforms or 'Identity()')
+        self.transforms = safe_build_transforms(transforms)
         self.names = datalist
 
     def __getitem__(self, index):
@@ -103,7 +103,7 @@ class Brats_loadall_val(Dataset):
         for dataname in datalist:
             volpaths.append(os.path.join(root, 'vol', dataname+'_vol.npy'))
         self.volpaths = volpaths
-        self.transforms = eval(transforms or 'Identity()')
+        self.transforms = safe_build_transforms(transforms)
         self.names = datalist
         self.masks = np.array([[True, False, False, False], [False, True, False, False], [False, False, True, False], [False, False, False, True],
                       [True, True, False, False], [True, False, True, False], [True, False, False, True], [False, True, True, False], [False, True, False, True], [False, False, True, True],
